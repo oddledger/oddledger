@@ -1,0 +1,16 @@
+id = "path-payment-through-pool"
+title = "Strict-send path payment that crosses an order book offer and a liquidity pool"
+caps = ["CAP-38"]
+min_protocol = 18
+network = "quickstart"
+status = "planned"
+tags = ["classic", "amm", "multi-result"]
+description = """
+One path payment can fill against several offers and liquidity pools, and the
+result holds one claim atom per fill. Code that assumes one counterparty per
+operation reports the wrong trades and prices."""
+must = [
+  "record one trade per claim atom in the operation result",
+  "tell order book fills apart from liquidity pool fills",
+  "report the amount actually received, not the destination minimum",
+]

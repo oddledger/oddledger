@@ -1,0 +1,16 @@
+id = "soroban-contract-events"
+title = "Contract invocation that emits several events, including a failed sub-call"
+caps = ["CAP-46"]
+min_protocol = 20
+network = "quickstart"
+status = "planned"
+tags = ["soroban", "events"]
+description = """
+A contract call can emit contract events and diagnostic events, and events
+from a failed sub-call must not be treated as having happened. Participants
+come from the transaction meta, not from the envelope."""
+must = [
+  "keep contract events in emission order with their topics and data",
+  "store diagnostic events separately, or not at all, but never as contract events",
+  "derive participants from the transaction meta rather than the envelope",
+]

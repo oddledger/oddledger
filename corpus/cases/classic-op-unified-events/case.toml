@@ -1,0 +1,16 @@
+id = "classic-op-unified-events"
+title = "Classic payment that now emits a transfer event"
+caps = ["CAP-67"]
+min_protocol = 23
+network = "testnet"
+status = "planned"
+tags = ["classic", "events", "protocol-23"]
+description = """
+From protocol 23, classic operations that move assets also emit events in the
+transaction meta. Indexers that read both the operation and its event can
+count the same transfer twice."""
+must = [
+  "count a classic transfer once, whether read from the operation or its event",
+  "decode the transfer event's topics and amount",
+  "keep working on ledgers from before protocol 23, which have no such events",
+]

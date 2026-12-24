@@ -1,0 +1,16 @@
+id = "archived-entry-restored"
+title = "Persistent contract entry that expires, is archived, and is then restored"
+caps = ["CAP-46-12"]
+min_protocol = 20
+network = "quickstart"
+status = "planned"
+tags = ["soroban", "state-archival"]
+description = """
+When a persistent entry's time to live runs out it is archived, and a later
+restore brings it back with its old value. Indexers that treat the archived
+entry as deleted lose the value, or record the restore as a fresh write."""
+must = [
+  "keep the entry's value across archival and restore",
+  "record the restore as a restore, not as a new entry",
+  "track the entry's live-until ledger after each extend and restore",
+]

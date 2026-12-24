@@ -1,0 +1,16 @@
+id = "muxed-account-payment"
+title = "Payment to and from muxed (M...) accounts"
+caps = ["CAP-27"]
+min_protocol = 13
+network = "testnet"
+status = "planned"
+tags = ["classic", "muxed"]
+description = """
+Muxed accounts add a 64-bit id to a G... account and show up as M...
+addresses. Indexers either drop the id or treat the M... address as a new
+account, which splits one account's history in two."""
+must = [
+  "map each M... address back to its underlying G... account for balances",
+  "keep the 64-bit mux id on the operation",
+  "never create a separate account record for an M... address",
+]
