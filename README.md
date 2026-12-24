@@ -1,5 +1,7 @@
 # Oddledger
 
+[![CI](https://github.com/oddledger/oddledger/actions/workflows/ci.yml/badge.svg)](https://github.com/oddledger/oddledger/actions/workflows/ci.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) ![Network: Stellar](https://img.shields.io/badge/network-Stellar-black)
+
 **A shared test kit of rare but valid Stellar ledgers, for anyone who reads the ledger: indexers, explorers, wallets and SDKs.**
 
 Most Stellar indexers work on ordinary payments and then break, quietly, on the
@@ -87,7 +89,7 @@ fuzzing (a separate project), and performance benchmarks.
 
 Contributions are welcome, and the easiest start is a new case. Read
 [CONTRIBUTING.md](CONTRIBUTING.md), then look for issues labelled
-`good first issue`.
+`good first issue`. Security problems go through [SECURITY.md](SECURITY.md).
 
 ## Licence
 
