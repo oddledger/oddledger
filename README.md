@@ -1,0 +1,94 @@
+# Oddledger
+
+**A shared test kit of rare but valid Stellar ledgers, for anyone who reads the ledger: indexers, explorers, wallets and SDKs.**
+
+Most Stellar indexers work on ordinary payments and then break, quietly, on the
+odd cases: a fee-bump transaction, a muxed account, a path payment that fills
+against three offers and a liquidity pool, a contract entry that was archived
+and then restored. Each team finds these one production incident at a time.
+
+Oddledger collects those cases in one place, tags each one with the CAP that
+introduced it, and states what a correct indexer has to record. Run your
+indexer against the corpus and you find the gaps before mainnet does.
+
+> **Status: early.** The case format, validator and coverage report work, and
+> the corpus holds seven planned cases. Ledger data, the replay harness, SDK
+> runners and the linter are next. See the [roadmap](docs/roadmap.md).
+
+## What's in it
+
+| Part | What it does | State |
+| --- | --- | --- |
+| [Corpus](corpus/cases) | Rare ledger cases, each with a manifest of what to check | 7 planned |
+| [`oddledger-corpus`](crates/oddledger-corpus) | Loads and validates cases, reports coverage per CAP | Working |
+| [`oddledger` CLI](crates/oddledger-cli) | `list`, `validate`, `coverage` | Working |
+| Replay harness | Runs an indexer against a case through an adapter and diffs the result | Planned |
+| SDK conformance runners | Decode each case with the Go, JS and Rust SDKs and compare | Planned |
+| Linter | Flags common ingestion mistakes in indexer code | Planned |
+| Hardening guide | Short pages on each pattern for indexer authors | Planned |
+
+How the parts fit together is in [docs/architecture.md](docs/architecture.md).
+
+## Getting started
+
+You need Rust 1.87 or newer.
+
+```sh
+git clone https://github.com/oddledger/oddledger
+cd oddledger
+cargo run -p oddledger -- list
+cargo run -p oddledger -- validate
+cargo run -p oddledger -- coverage
+```
+
+`coverage` prints a Markdown table of how many cases cover each CAP:
+
+```
+| CAP | Verified | Captured | Planned | Cases |
+| --- | ---: | ---: | ---: | --- |
+| CAP-15 | 0 | 0 | 1 | fee-bump-payment |
+| CAP-27 | 0 | 0 | 1 | muxed-account-payment |
+...
+```
+
+## A case
+
+Each case is a directory with a `case.toml`:
+
+```toml
+id = "fee-bump-payment"
+title = "Fee-bump transaction wrapping a plain payment"
+caps = ["CAP-15"]
+min_protocol = 13
+network = "testnet"
+status = "planned"
+tags = ["classic", "fee-bump"]
+description = "A fee-bump envelope carries an inner transaction ..."
+must = [
+  "record both the outer (fee-bump) hash and the inner transaction hash",
+  "charge the fee to the fee source, not the inner source account",
+]
+```
+
+Once captured it gains `ledger.xdr` (base64 `LedgerCloseMeta`, one per line),
+and once verified `expected.json`. The full format is in
+[docs/case-format.md](docs/case-format.md).
+
+## Scope
+
+In scope: ledger patterns that are valid on some network but rare enough that
+indexers mishandle them; tools to replay them, compare SDKs and lint ingestion
+code; short guides for indexer authors.
+
+Out of scope: running an indexer or a hosted API, invalid or malformed XDR
+fuzzing (a separate project), and performance benchmarks.
+
+## Contributing
+
+Contributions are welcome, and the easiest start is a new case. Read
+[CONTRIBUTING.md](CONTRIBUTING.md), then look for issues labelled
+`good first issue`.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE).
