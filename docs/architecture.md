@@ -1,12 +1,13 @@
 # Architecture
 
-Oddledger has four parts. Only the first is built so far.
+Oddledger has four parts. The corpus, its tooling and the generator are built so far.
 
 ```
           corpus/cases/*            (case.toml + ledger.xdr + expected.json)
                  │
                  ▼
-        oddledger-corpus            load, validate, report CAP coverage   ← built
+        oddledger-corpus            load, validate, decode, report coverage  ← built
+        oddledger-gen               build synthetic cases in code            ← built
                  │
      ┌───────────┼──────────────┐
      ▼           ▼              ▼

@@ -42,13 +42,14 @@ oversized file fails validation instead of hanging.
 
 ## expected.json
 
-A JSON object in the normalized shape that the replay harness compares
-against. The schema lands with the harness; until then the validator only
-checks that the file holds a JSON object.
+A JSON object in the normalized shape described in
+[normalized-format.md](normalized-format.md). `oddledger decode <case>`
+prints that shape from the case's ledgers.
 
 ## Checking your case
 
 ```sh
 cargo run -p oddledger -- validate --strict
 cargo run -p oddledger -- coverage
+cargo run -p oddledger -- decode <case-id>
 ```

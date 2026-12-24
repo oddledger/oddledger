@@ -13,17 +13,19 @@ Oddledger collects those cases in one place, tags each one with the CAP that
 introduced it, and states what a correct indexer has to record. Run your
 indexer against the corpus and you find the gaps before mainnet does.
 
-> **Status: early.** The case format, validator and coverage report work, and
-> the corpus holds seven planned cases. Ledger data, the replay harness, SDK
-> runners and the linter are next. See the [roadmap](docs/roadmap.md).
+> **Status: early.** The case format, validator, coverage report, decoder and
+> case generator work. Two of the seven cases have ledger data so far. The
+> replay harness, SDK runners and the linter are next. See the
+> [roadmap](docs/roadmap.md).
 
 ## What's in it
 
 | Part | What it does | State |
 | --- | --- | --- |
-| [Corpus](corpus/cases) | Rare ledger cases, each with a manifest of what to check | 7 planned |
+| [Corpus](corpus/cases) | Rare ledger cases, each with a manifest of what to check | 2 captured, 5 planned |
 | [`oddledger-corpus`](crates/oddledger-corpus) | Loads and validates cases, reports coverage per CAP | Working |
-| [`oddledger` CLI](crates/oddledger-cli) | `list`, `validate`, `coverage` | Working |
+| [`oddledger` CLI](crates/oddledger-cli) | `list`, `validate`, `coverage`, `decode` | Working |
+| [`oddledger-gen`](crates/oddledger-gen) | Builds synthetic ledgers for cases no network produces on demand | Working |
 | Replay harness | Runs an indexer against a case through an adapter and diffs the result | Planned |
 | SDK conformance runners | Decode each case with the Go, JS and Rust SDKs and compare | Planned |
 | Linter | Flags common ingestion mistakes in indexer code | Planned |
@@ -41,15 +43,19 @@ cd oddledger
 cargo run -p oddledger -- list
 cargo run -p oddledger -- validate
 cargo run -p oddledger -- coverage
+cargo run -p oddledger -- decode fee-bump-payment
 ```
+
+`decode` prints what a correct indexer records for a case, in the shape
+described in [docs/normalized-format.md](docs/normalized-format.md).
 
 `coverage` prints a Markdown table of how many cases cover each CAP:
 
 ```
 | CAP | Verified | Captured | Planned | Cases |
 | --- | ---: | ---: | ---: | --- |
-| CAP-15 | 0 | 0 | 1 | fee-bump-payment |
-| CAP-27 | 0 | 0 | 1 | muxed-account-payment |
+| CAP-15 | 0 | 1 | 0 | fee-bump-payment |
+| CAP-23 | 0 | 0 | 1 | sponsored-claimable-balance |
 ...
 ```
 
