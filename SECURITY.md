@@ -21,7 +21,7 @@ In scope:
 Out of scope:
 
 - Problems in the Stellar network, stellar-core, or the SDKs themselves.
-  Report those to the [Stellar Development Foundation](https://stellar.org/grants-and-funding/bug-bounty).
+  Report those to the [Stellar Development Foundation](https://www.stellar.org/bug-bounty-program).
 - Indexers that Oddledger finds bugs in. Tell their maintainers; Oddledger
   exists to help with exactly that.
 
