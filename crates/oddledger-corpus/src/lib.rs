@@ -15,7 +15,7 @@ mod coverage;
 mod validate;
 
 pub use case::{Case, CaseManifest, CaseStatus, Network};
-pub use coverage::{coverage, CapCoverage, Coverage};
+pub use coverage::{coverage, CapCoverage, CapKey, Coverage};
 pub use validate::{validate_case, Problem, Severity};
 
 use std::fs;

@@ -60,7 +60,10 @@ fn main() -> ExitCode {
                         })
                     })
                     .collect();
-                println!("{}", serde_json::to_string_pretty(&rows).expect("serializable"));
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&rows).expect("serializable")
+                );
             } else {
                 for c in &corpus.cases {
                     println!(
@@ -79,7 +82,10 @@ fn main() -> ExitCode {
             for p in &problems {
                 eprintln!("{p}");
             }
-            let errors = problems.iter().filter(|p| p.severity == Severity::Error).count();
+            let errors = problems
+                .iter()
+                .filter(|p| p.severity == Severity::Error)
+                .count();
             let warnings = problems.len() - errors;
             println!(
                 "{} cases checked, {errors} errors, {warnings} warnings",
