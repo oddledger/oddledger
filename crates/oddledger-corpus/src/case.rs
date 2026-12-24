@@ -2,7 +2,10 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{Error, EXPECTED_FILE, LEDGER_FILE, MANIFEST_FILE};
+use stellar_xdr::{LedgerCloseMeta, ReadXdr};
+
+use crate::normalize::{normalize, Normalized};
+use crate::{Error, DECODE_LIMITS, EXPECTED_FILE, LEDGER_FILE, MANIFEST_FILE};
 
 /// How far along a case is. Each step adds a file the case must carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -37,6 +40,22 @@ pub enum Network {
     /// Built in code from XDR types, for cases no live network can produce on demand.
     Synthetic,
 }
+
+impl Network {
+    /// The network passphrase that transaction hashes are computed with.
+    pub fn passphrase(self) -> &'static str {
+        match self {
+            Network::Pubnet => "Public Global Stellar Network ; September 2015",
+            Network::Testnet => "Test SDF Network ; September 2015",
+            Network::Quickstart => "Standalone Network ; February 2017",
+            Network::Synthetic => SYNTHETIC_PASSPHRASE,
+        }
+    }
+}
+
+/// Passphrase for ledgers built in code. No real network uses it, so a
+/// synthetic transaction can never be replayed on one.
+pub const SYNTHETIC_PASSPHRASE: &str = "Oddledger Synthetic Network ; December 2026";
 
 /// The contents of a `case.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +108,31 @@ impl Case {
 
     pub fn expected_path(&self) -> PathBuf {
         self.dir.join(EXPECTED_FILE)
+    }
+
+    /// Decode every ledger in `ledger.xdr`, with the corpus decode limits.
+    pub fn ledgers(&self) -> Result<Vec<LedgerCloseMeta>, Error> {
+        let path = self.ledger_path();
+        let text = fs::read_to_string(&path).map_err(|source| Error::Io {
+            path: path.clone(),
+            source,
+        })?;
+        text.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(|l| {
+                LedgerCloseMeta::from_xdr_base64(l, DECODE_LIMITS).map_err(|source| Error::Xdr {
+                    path: path.clone(),
+                    source,
+                })
+            })
+            .collect()
+    }
+
+    /// Decode and normalize this case's ledgers.
+    pub fn normalized(&self) -> Result<Normalized, Error> {
+        let ledgers = self.ledgers()?;
+        Ok(normalize(&ledgers, self.manifest.network.passphrase())?)
     }
 
     /// The directory name, which must equal the manifest id.

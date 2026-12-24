@@ -32,6 +32,11 @@ enum Command {
     },
     /// Show how many cases cover each CAP, as a Markdown table.
     Coverage,
+    /// Print the normalized JSON for a captured case: what a correct indexer records.
+    Decode {
+        /// The case id, such as fee-bump-payment.
+        case: String,
+    },
 }
 
 fn main() -> ExitCode {
@@ -100,6 +105,32 @@ fn main() -> ExitCode {
         Command::Coverage => {
             print!("{}", corpus.coverage().to_markdown());
             ExitCode::SUCCESS
+        }
+        Command::Decode { case } => {
+            let Some(c) = corpus.case(&case) else {
+                eprintln!("error: no case called {case:?} in {}", cli.cases.display());
+                return ExitCode::from(2);
+            };
+            if !c.ledger_path().is_file() {
+                eprintln!(
+                    "error: {case} has no ledger.xdr yet (status {})",
+                    c.manifest.status.as_str()
+                );
+                return ExitCode::from(2);
+            }
+            match c.normalized() {
+                Ok(n) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&n).expect("serializable")
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
         }
     }
 }

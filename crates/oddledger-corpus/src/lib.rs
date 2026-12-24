@@ -12,11 +12,13 @@
 
 mod case;
 mod coverage;
+pub mod normalize;
 mod validate;
 
-pub use case::{Case, CaseManifest, CaseStatus, Network};
+pub use case::{Case, CaseManifest, CaseStatus, Network, SYNTHETIC_PASSPHRASE};
 pub use coverage::{coverage, CapCoverage, CapKey, Coverage};
-pub use validate::{validate_case, Problem, Severity};
+pub use normalize::{normalize, Normalized};
+pub use validate::{validate_case, Problem, Severity, DECODE_LIMITS};
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,6 +44,14 @@ pub enum Error {
         #[source]
         source: toml::de::Error,
     },
+    #[error("cannot decode {path}: {source}")]
+    Xdr {
+        path: PathBuf,
+        #[source]
+        source: stellar_xdr::Error,
+    },
+    #[error(transparent)]
+    Normalize(#[from] normalize::NormalizeError),
 }
 
 /// A loaded corpus: every case found under a `cases` directory, sorted by id.
@@ -87,6 +97,11 @@ impl Corpus {
             }
         }
         problems
+    }
+
+    /// Find a case by id.
+    pub fn case(&self, id: &str) -> Option<&Case> {
+        self.cases.iter().find(|c| c.manifest.id == id)
     }
 
     pub fn coverage(&self) -> Coverage {
