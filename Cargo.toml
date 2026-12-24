@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/oddledger-corpus", "crates/oddledger-cli"]
+members = ["crates/oddledger-corpus", "crates/oddledger-cli", "crates/oddledger-gen"]
 
 [workspace.package]
 version = "0.1.0-dev"

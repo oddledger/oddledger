@@ -15,8 +15,9 @@ use stellar_xdr::{
     ContractEvent, ContractEventBody, FeeBumpTransactionInnerTx, GeneralizedTransactionSet,
     InnerTransactionResultResult, LedgerCloseMeta, LedgerEntry, LedgerEntryChange,
     LedgerEntryChanges, LedgerEntryData, LedgerHeaderHistoryEntry, LedgerKey, Limits, MuxedAccount,
-    Operation, OperationResult, OperationResultTr, TransactionEnvelope, TransactionMeta,
-    TransactionPhase, TransactionResultMeta, TransactionResultResult, TxSetComponent, WriteXdr,
+    Operation, OperationBody, OperationResult, OperationResultTr, TransactionEnvelope,
+    TransactionMeta, TransactionPhase, TransactionResultMeta, TransactionResultResult,
+    TxSetComponent, WriteXdr,
 };
 
 /// The format version of the normalized output. Bump it when the shape changes.
@@ -69,7 +70,12 @@ pub struct NormalizedOp {
     pub kind: String,
     pub source: String,
     pub source_mux_id: Option<u64>,
-    /// Result code, such as `PaymentSuccess` or `OpNoAccount`. None when the
+    /// Receiving account for operations that have one (payments, path
+    /// payments, create account, account merge), as a G... address.
+    pub destination: Option<String>,
+    pub destination_mux_id: Option<u64>,
+    /// Operation type and result code, such as `PaymentSuccess`, or an outer
+    /// code such as `OpNoAccount`. None when the
     /// transaction failed before its operations ran.
     pub result: Option<String>,
 }
@@ -242,10 +248,21 @@ fn account(m: &MuxedAccount) -> (String, Option<u64>) {
     }
 }
 
+fn destination(body: &OperationBody) -> Option<(String, Option<u64>)> {
+    match body {
+        OperationBody::Payment(op) => Some(account(&op.destination)),
+        OperationBody::PathPaymentStrictReceive(op) => Some(account(&op.destination)),
+        OperationBody::PathPaymentStrictSend(op) => Some(account(&op.destination)),
+        OperationBody::AccountMerge(dest) => Some(account(dest)),
+        OperationBody::CreateAccount(op) => Some((op.destination.to_string(), None)),
+        _ => None,
+    }
+}
+
 macro_rules! tr_result_name {
     ($tr:expr, $($variant:ident),* $(,)?) => {
         match $tr {
-            $(OperationResultTr::$variant(r) => r.name(),)*
+            $(OperationResultTr::$variant(r) => format!("{}{}", stringify!($variant), r.name()),)*
         }
     };
 }
@@ -364,11 +381,17 @@ fn normalize_tx(p: &Processed, env: &TransactionEnvelope) -> Result<NormalizedTx
                 .source_account
                 .as_ref()
                 .map_or_else(|| account(&tx_source), account);
+            let (destination, destination_mux_id) = match destination(&op.body) {
+                Some((d, m)) => (Some(d), m),
+                None => (None, None),
+            };
             NormalizedOp {
                 index: i,
                 kind: op.body.name().to_string(),
                 source: src,
                 source_mux_id: mux,
+                destination,
+                destination_mux_id,
                 result: op_results.as_ref().and_then(|r| r.get(i).cloned()),
             }
         })

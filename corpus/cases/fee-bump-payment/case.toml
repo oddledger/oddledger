@@ -2,8 +2,8 @@ id = "fee-bump-payment"
 title = "Fee-bump transaction wrapping a plain payment"
 caps = ["CAP-15"]
 min_protocol = 13
-network = "testnet"
-status = "planned"
+network = "synthetic"
+status = "captured"
 tags = ["classic", "fee-bump"]
 description = """
 A fee-bump envelope carries an inner transaction signed by one account while a

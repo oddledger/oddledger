@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "ledgers": [
+    {
+      "sequence": 2000,
+      "protocol": 23,
+      "close_time": 1796093200,
+      "transactions": [
+        {
+          "hash": "a2eff802e8ad889c6f9771435196ed248e32b4c80b2daedc8d488f3cb2283100",
+          "inner_hash": null,
+          "fee_source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+          "fee_source_mux_id": 7,
+          "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+          "source_mux_id": 7,
+          "fee_charged": 200,
+          "successful": true,
+          "result": "TxSuccess",
+          "inner_result": null,
+          "operations": [
+            {
+              "index": 0,
+              "type": "Payment",
+              "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+              "source_mux_id": 7,
+              "destination": "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC",
+              "destination_mux_id": 42,
+              "result": "PaymentSuccess"
+            },
+            {
+              "index": 1,
+              "type": "Payment",
+              "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+              "source_mux_id": 9,
+              "destination": "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC",
+              "destination_mux_id": null,
+              "result": "PaymentSuccess"
+            }
+          ],
+          "events": [],
+          "participants": [
+            "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+            "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC"
+          ]
+        }
+      ]
+    }
+  ]
+}

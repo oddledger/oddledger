@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "ledgers": [
+    {
+      "sequence": 1000,
+      "protocol": 23,
+      "close_time": 1796088200,
+      "transactions": [
+        {
+          "hash": "7eecb8ec5aa20ecf519f79967a385a34446a1f7bea136c29d4226c00d59474f5",
+          "inner_hash": "d98f7190fad2f8e086c9eb53cf73f4d2a8d2ddf6c2583e43ae68affc6514e8d2",
+          "fee_source": "GCQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DJX7",
+          "fee_source_mux_id": null,
+          "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+          "source_mux_id": null,
+          "fee_charged": 200,
+          "successful": true,
+          "result": "TxFeeBumpInnerSuccess",
+          "inner_result": "TxSuccess",
+          "operations": [
+            {
+              "index": 0,
+              "type": "Payment",
+              "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+              "source_mux_id": null,
+              "destination": "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC",
+              "destination_mux_id": null,
+              "result": "PaymentSuccess"
+            }
+          ],
+          "events": [],
+          "participants": [
+            "GCQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DJX7",
+            "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+            "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC"
+          ]
+        }
+      ]
+    }
+  ]
+}

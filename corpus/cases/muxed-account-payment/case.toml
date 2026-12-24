@@ -2,8 +2,8 @@ id = "muxed-account-payment"
 title = "Payment to and from muxed (M...) accounts"
 caps = ["CAP-27"]
 min_protocol = 13
-network = "testnet"
-status = "planned"
+network = "synthetic"
+status = "captured"
 tags = ["classic", "muxed"]
 description = """
 Muxed accounts add a 64-bit id to a G... account and show up as M...
