@@ -92,6 +92,15 @@ code; short guides for indexer authors.
 Out of scope: running an indexer or a hosted API, invalid or malformed XDR
 fuzzing (a separate project), and performance benchmarks.
 
+## Maintainers
+
+| Name | GitHub | Role |
+| --- | --- | --- |
+| Fayokunmi | [@Fayyo](https://github.com/Fayyo) | Maintainer |
+
+Questions about an issue go in the issue itself; mention @Fayyo if you're
+stuck.
+
 ## Contributing
 
 Contributions are welcome, and the easiest start is a new case. Read
