@@ -1,0 +1,68 @@
+{
+  "format": 2,
+  "ledgers": [
+    {
+      "sequence": 3000,
+      "protocol": 23,
+      "close_time": 1796098200,
+      "transactions": [
+        {
+          "hash": "40ccdf4ffc6944239e81703d28e5683286ac589385f1e9ce8c0e85504f13abca",
+          "inner_hash": null,
+          "fee_source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+          "fee_source_mux_id": null,
+          "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+          "source_mux_id": null,
+          "fee_charged": 300,
+          "successful": true,
+          "result": "TxSuccess",
+          "inner_result": null,
+          "operations": [
+            {
+              "index": 0,
+              "type": "BeginSponsoringFutureReserves",
+              "source": "GDKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNINJE",
+              "source_mux_id": null,
+              "destination": null,
+              "destination_mux_id": null,
+              "result": "BeginSponsoringFutureReservesSuccess"
+            },
+            {
+              "index": 1,
+              "type": "CreateClaimableBalance",
+              "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+              "source_mux_id": null,
+              "destination": null,
+              "destination_mux_id": null,
+              "result": "CreateClaimableBalanceSuccess",
+              "balance_id": "BAAJMNECS2SKDGJZHICISEFAVOOYWZVV4KQ7NK5DUYJ2HS3AAMBMGCANME",
+              "claimants": [
+                "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC"
+              ],
+              "sponsored": [
+                {
+                  "entry": "ClaimableBalance",
+                  "sponsor": "GDKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNINJE"
+                }
+              ]
+            },
+            {
+              "index": 2,
+              "type": "EndSponsoringFutureReserves",
+              "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+              "source_mux_id": null,
+              "destination": null,
+              "destination_mux_id": null,
+              "result": "EndSponsoringFutureReservesSuccess"
+            }
+          ],
+          "events": [],
+          "participants": [
+            "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+            "GDKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNINJE"
+          ]
+        }
+      ]
+    }
+  ]
+}

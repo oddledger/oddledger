@@ -1,0 +1,61 @@
+{
+  "format": 2,
+  "ledgers": [
+    {
+      "sequence": 4000,
+      "protocol": 23,
+      "close_time": 1796103200,
+      "transactions": [
+        {
+          "hash": "52a154235ff74d55c112fdbf8f32787006b3d591ce9689f1f4288cadbf79ef5d",
+          "inner_hash": null,
+          "fee_source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+          "fee_source_mux_id": null,
+          "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+          "source_mux_id": null,
+          "fee_charged": 100,
+          "successful": true,
+          "result": "TxSuccess",
+          "inner_result": null,
+          "operations": [
+            {
+              "index": 0,
+              "type": "PathPaymentStrictSend",
+              "source": "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+              "source_mux_id": null,
+              "destination": "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC",
+              "destination_mux_id": null,
+              "result": "PathPaymentStrictSendSuccess",
+              "amount_received": 965000000,
+              "trades": [
+                {
+                  "kind": "order_book",
+                  "seller": "GD3PN5XW633PN5XW633PN5XW633PN5XW633PN5XW633PN5XW633PNK3W",
+                  "offer_id": 77,
+                  "asset_sold": "USD:GDS6LZPF4XS6LZPF4XS6LZPF4XS6LZPF4XS6LZPF4XS6LZPF4XS6LGS2",
+                  "amount_sold": 390000000,
+                  "asset_bought": "native",
+                  "amount_bought": 400000000
+                },
+                {
+                  "kind": "liquidity_pool",
+                  "pool": "LCPZ7H47T6PZ7H47T6PZ7H47T6PZ7H47T6PZ7H47T6PZ7H47T6PZ6OLN",
+                  "asset_sold": "USD:GDS6LZPF4XS6LZPF4XS6LZPF4XS6LZPF4XS6LZPF4XS6LZPF4XS6LGS2",
+                  "amount_sold": 575000000,
+                  "asset_bought": "native",
+                  "amount_bought": 600000000
+                }
+              ]
+            }
+          ],
+          "events": [],
+          "participants": [
+            "GCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFF6T",
+            "GD3PN5XW633PN5XW633PN5XW633PN5XW633PN5XW633PN5XW633PNK3W",
+            "GDB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4H6AC"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -341,6 +341,7 @@ dependencies = [
  "clap",
  "oddledger-corpus",
  "serde_json",
+ "sha2",
  "stellar-xdr",
 ]
 

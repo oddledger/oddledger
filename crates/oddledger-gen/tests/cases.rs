@@ -95,3 +95,99 @@ fn committed_expected_files_match_the_builders() {
         );
     }
 }
+
+#[test]
+fn sponsored_balance_records_id_claimants_and_sponsor() {
+    use oddledger_gen::{claimable_balance_id, sponsored_claimable_balance};
+    let n = normalize(&sponsored_claimable_balance(), SYNTHETIC_PASSPHRASE).unwrap();
+    let tx = &n.ledgers[0].transactions[0];
+    let (s, b, c) = (
+        account_id(0xD4).to_string(),
+        account_id(0xB2).to_string(),
+        account_id(0xC3).to_string(),
+    );
+    let kinds: Vec<_> = tx.operations.iter().map(|o| o.kind.as_str()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "BeginSponsoringFutureReserves",
+            "CreateClaimableBalance",
+            "EndSponsoringFutureReserves"
+        ]
+    );
+    assert_eq!(
+        tx.operations[0].source, s,
+        "the sponsor begins the sandwich"
+    );
+
+    let create = &tx.operations[1];
+    assert_eq!(create.source, b);
+    assert_eq!(
+        create.balance_id.as_deref(),
+        Some(claimable_balance_id(0xB2, 21, 1).to_string().as_str()),
+        "the balance id comes from the result"
+    );
+    assert_eq!(create.claimants, vec![c.clone()]);
+    assert_eq!(create.sponsored.len(), 1);
+    assert_eq!(create.sponsored[0].entry, "ClaimableBalance");
+    assert_eq!(create.sponsored[0].sponsor, s);
+
+    // The claimant's own account doesn't change, so C isn't a participant.
+    assert!(!tx.participants.contains(&c));
+    assert!(tx.participants.contains(&s));
+    assert!(tx.participants.contains(&b));
+}
+
+#[test]
+fn path_payment_records_every_fill_and_the_amount_received() {
+    use oddledger_gen::{path_payment_through_pool, usd, XLM};
+    let n = normalize(&path_payment_through_pool(), SYNTHETIC_PASSPHRASE).unwrap();
+    let tx = &n.ledgers[0].transactions[0];
+    let op = &tx.operations[0];
+    let usd = format!("USD:{}", usd().issuer);
+
+    assert_eq!(op.kind, "PathPaymentStrictSend");
+    assert_eq!(op.result.as_deref(), Some("PathPaymentStrictSendSuccess"));
+    assert_eq!(
+        op.amount_received,
+        Some(96 * XLM + XLM / 2),
+        "not the 90 USD minimum"
+    );
+    assert_eq!(op.trades.len(), 2);
+
+    let book = &op.trades[0];
+    assert_eq!(book.kind, "order_book");
+    assert_eq!(
+        book.seller.as_deref(),
+        Some(account_id(0xF6).to_string().as_str())
+    );
+    assert_eq!(book.offer_id, Some(77));
+    assert_eq!(
+        (book.asset_sold.as_str(), book.amount_sold),
+        (usd.as_str(), 39 * XLM)
+    );
+    assert_eq!(
+        (book.asset_bought.as_str(), book.amount_bought),
+        ("native", 40 * XLM)
+    );
+
+    let pool = &op.trades[1];
+    assert_eq!(pool.kind, "liquidity_pool");
+    assert!(pool.seller.is_none() && pool.offer_id.is_none());
+    assert!(pool.pool.is_some());
+    assert_eq!(pool.amount_bought, 60 * XLM);
+
+    let total_sold: i64 = op.trades.iter().map(|t| t.amount_sold).sum();
+    assert_eq!(
+        Some(total_sold),
+        op.amount_received,
+        "fills add up to what C got"
+    );
+
+    // The offer owner is a participant even though the envelope never names them.
+    assert!(tx.participants.contains(&account_id(0xF6).to_string()));
+    assert!(
+        !tx.participants.contains(&account_id(0xE5).to_string()),
+        "the issuer doesn't change"
+    );
+}

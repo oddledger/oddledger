@@ -11,19 +11,27 @@
 
 use oddledger_corpus::normalize::network_id;
 use oddledger_corpus::SYNTHETIC_PASSPHRASE;
+use sha2::{Digest, Sha256};
 use stellar_xdr::{
-    AccountEntry, AccountId, Asset, FeeBumpTransaction, FeeBumpTransactionEnvelope,
-    FeeBumpTransactionExt, FeeBumpTransactionInnerTx, GeneralizedTransactionSet, Hash,
-    InnerTransactionResult, InnerTransactionResultExt, InnerTransactionResultPair,
-    InnerTransactionResultResult, LedgerCloseMeta, LedgerCloseMetaExt, LedgerCloseMetaV1,
-    LedgerEntry, LedgerEntryChange, LedgerEntryChanges, LedgerEntryData, LedgerEntryExt,
-    LedgerHeader, LedgerHeaderHistoryEntry, Memo, MuxedAccount, MuxedAccountMed25519, Operation,
-    OperationBody, OperationMeta, OperationResult, OperationResultTr, PaymentOp, PaymentResult,
-    Preconditions, PublicKey, SequenceNumber, StellarValue, TimePoint, Transaction,
-    TransactionEnvelope, TransactionExt, TransactionMeta, TransactionMetaV3, TransactionPhase,
-    TransactionResult, TransactionResultExt, TransactionResultMeta, TransactionResultPair,
-    TransactionResultResult, TransactionSetV1, TransactionV1Envelope, TxSetComponent,
-    TxSetComponentTxsMaybeDiscountedFee, Uint256,
+    AccountEntry, AccountId, AlphaNum4, Asset, AssetCode4, BeginSponsoringFutureReservesOp,
+    BeginSponsoringFutureReservesResult, ClaimAtom, ClaimLiquidityAtom, ClaimOfferAtom,
+    ClaimPredicate, ClaimableBalanceEntry, ClaimableBalanceId, Claimant, ClaimantV0,
+    CreateClaimableBalanceOp, CreateClaimableBalanceResult, EndSponsoringFutureReservesResult,
+    FeeBumpTransaction, FeeBumpTransactionEnvelope, FeeBumpTransactionExt,
+    FeeBumpTransactionInnerTx, GeneralizedTransactionSet, Hash, HashIdPreimage,
+    HashIdPreimageOperationId, InnerTransactionResult, InnerTransactionResultExt,
+    InnerTransactionResultPair, InnerTransactionResultResult, LedgerCloseMeta, LedgerCloseMetaExt,
+    LedgerCloseMetaV1, LedgerEntry, LedgerEntryChange, LedgerEntryChanges, LedgerEntryData,
+    LedgerEntryExt, LedgerEntryExtensionV1, LedgerHeader, LedgerHeaderHistoryEntry, Limits, Memo,
+    MuxedAccount, MuxedAccountMed25519, Operation, OperationBody, OperationMeta, OperationResult,
+    OperationResultTr, PathPaymentStrictSendOp, PathPaymentStrictSendResult,
+    PathPaymentStrictSendResultSuccess, PaymentOp, PaymentResult, PoolId, Preconditions, PublicKey,
+    SequenceNumber, SimplePaymentResult, SponsorshipDescriptor, StellarValue, TimePoint,
+    Transaction, TransactionEnvelope, TransactionExt, TransactionMeta, TransactionMetaV3,
+    TransactionPhase, TransactionResult, TransactionResultExt, TransactionResultMeta,
+    TransactionResultPair, TransactionResultResult, TransactionSetV1, TransactionV1Envelope,
+    TrustLineAsset, TrustLineEntry, TxSetComponent, TxSetComponentTxsMaybeDiscountedFee, Uint256,
+    WriteXdr,
 };
 
 /// Protocol version the synthetic ledgers claim.
@@ -299,10 +307,265 @@ pub fn muxed_account_payment() -> Vec<LedgerCloseMeta> {
 /// A function that builds one case's ledgers.
 pub type Builder = fn() -> Vec<LedgerCloseMeta>;
 
+fn trustline_entry(byte: u8, asset: &AlphaNum4, balance: i64, last_modified: u32) -> LedgerEntry {
+    LedgerEntry {
+        last_modified_ledger_seq: last_modified,
+        data: LedgerEntryData::Trustline(TrustLineEntry {
+            account_id: account_id(byte),
+            asset: TrustLineAsset::CreditAlphanum4(asset.clone()),
+            balance,
+            limit: i64::MAX,
+            ..Default::default()
+        }),
+        ext: LedgerEntryExt::V0,
+    }
+}
+
+fn trustline_change(
+    byte: u8,
+    asset: &AlphaNum4,
+    before: i64,
+    after: i64,
+    ledger: u32,
+) -> [LedgerEntryChange; 2] {
+    [
+        LedgerEntryChange::State(trustline_entry(byte, asset, before, ledger - 1)),
+        LedgerEntryChange::Updated(trustline_entry(byte, asset, after, ledger)),
+    ]
+}
+
+/// A transaction's processing with a successful result.
+fn processed(
+    env: &TransactionEnvelope,
+    fee_charged: i64,
+    results: Vec<OperationResult>,
+    fee_processing: LedgerEntryChanges,
+    meta: TransactionMeta,
+) -> TransactionResultMeta {
+    TransactionResultMeta {
+        result: TransactionResultPair {
+            transaction_hash: Hash(hash(env)),
+            result: TransactionResult {
+                fee_charged,
+                result: TransactionResultResult::TxSuccess(
+                    results.try_into().expect("at most 100 results"),
+                ),
+                ext: TransactionResultExt::V0,
+            },
+        },
+        fee_processing,
+        tx_apply_processing: meta,
+    }
+}
+
+fn v3_meta(
+    tx_changes_before: LedgerEntryChanges,
+    ops: Vec<Vec<LedgerEntryChange>>,
+) -> TransactionMeta {
+    TransactionMeta::V3(TransactionMetaV3 {
+        tx_changes_before,
+        operations: ops
+            .into_iter()
+            .map(|c| OperationMeta {
+                changes: changes(c),
+            })
+            .collect::<Vec<_>>()
+            .try_into()
+            .expect("at most 100 operations"),
+        ..Default::default()
+    })
+}
+
+/// The id a claimable balance gets: SHA-256 of the operation id preimage.
+pub fn claimable_balance_id(source: u8, seq: i64, op_index: u32) -> ClaimableBalanceId {
+    let preimage = HashIdPreimage::OpId(HashIdPreimageOperationId {
+        source_account: account_id(source),
+        seq_num: SequenceNumber(seq),
+        op_num: op_index,
+    });
+    let bytes = preimage.to_xdr(Limits::none()).expect("preimage encodes");
+    ClaimableBalanceId::ClaimableBalanceIdTypeV0(Hash(Sha256::digest(bytes).into()))
+}
+
+/// Sponsorship case: S (0xD4) sponsors the reserve of a claimable balance
+/// that B (0xB2) creates for C (0xC3), between Begin and End sponsoring.
+pub fn sponsored_claimable_balance() -> Vec<LedgerCloseMeta> {
+    let seq = 3000;
+    let (s_, b, c) = (0xD4, 0xB2, 0xC3);
+    let tx_seq = 21;
+    let ops = vec![
+        Operation {
+            source_account: Some(g(s_)),
+            body: OperationBody::BeginSponsoringFutureReserves(BeginSponsoringFutureReservesOp {
+                sponsored_id: account_id(b),
+            }),
+        },
+        Operation {
+            source_account: None,
+            body: OperationBody::CreateClaimableBalance(CreateClaimableBalanceOp {
+                asset: Asset::Native,
+                amount: 5 * XLM,
+                claimants: vec![Claimant::ClaimantTypeV0(ClaimantV0 {
+                    destination: account_id(c),
+                    predicate: ClaimPredicate::Unconditional,
+                })]
+                .try_into()
+                .expect("one claimant"),
+            }),
+        },
+        Operation {
+            source_account: None,
+            body: OperationBody::EndSponsoringFutureReserves,
+        },
+    ];
+    let env = TransactionEnvelope::Tx(TransactionV1Envelope {
+        tx: transaction(g(b), tx_seq, ops),
+        signatures: Default::default(),
+    });
+    let fee_charged = 3 * BASE_FEE;
+    let balance_id = claimable_balance_id(b, tx_seq, 1);
+    let start_b = 20 * XLM;
+    let b0 = start_b - fee_charged;
+
+    let balance_entry = LedgerEntry {
+        last_modified_ledger_seq: seq,
+        data: LedgerEntryData::ClaimableBalance(ClaimableBalanceEntry {
+            balance_id: balance_id.clone(),
+            claimants: vec![Claimant::ClaimantTypeV0(ClaimantV0 {
+                destination: account_id(c),
+                predicate: ClaimPredicate::Unconditional,
+            })]
+            .try_into()
+            .expect("one claimant"),
+            asset: Asset::Native,
+            amount: 5 * XLM,
+            ext: Default::default(),
+        }),
+        ext: LedgerEntryExt::V1(LedgerEntryExtensionV1 {
+            sponsoring_id: SponsorshipDescriptor(Some(account_id(s_))),
+            ext: Default::default(),
+        }),
+    };
+    let mut op1 = account_change(b, (b0, tx_seq), (b0 - 5 * XLM, tx_seq), seq).to_vec();
+    op1.push(LedgerEntryChange::Created(balance_entry));
+    // The sponsor's account changes too: it now carries the balance's reserve.
+    op1.extend(account_change(s_, (40 * XLM, 3), (40 * XLM, 3), seq));
+
+    let meta = v3_meta(
+        changes(account_change(b, (b0, tx_seq - 1), (b0, tx_seq), seq).to_vec()),
+        vec![
+            Vec::new(),
+            op1,
+            account_change(b, (b0 - 5 * XLM, tx_seq), (b0 - 5 * XLM, tx_seq), seq).to_vec(),
+        ],
+    );
+    let results = vec![
+        OperationResult::OpInner(OperationResultTr::BeginSponsoringFutureReserves(
+            BeginSponsoringFutureReservesResult::Success,
+        )),
+        OperationResult::OpInner(OperationResultTr::CreateClaimableBalance(
+            CreateClaimableBalanceResult::Success(balance_id),
+        )),
+        OperationResult::OpInner(OperationResultTr::EndSponsoringFutureReserves(
+            EndSponsoringFutureReservesResult::Success,
+        )),
+    ];
+    let fee = changes(account_change(b, (start_b, tx_seq - 1), (b0, tx_seq - 1), seq).to_vec());
+    let p = processed(&env, fee_charged, results, fee, meta);
+    vec![ledger(seq, env, p)]
+}
+
+/// The USD asset that I (0xE5) issues.
+pub fn usd() -> AlphaNum4 {
+    AlphaNum4 {
+        asset_code: AssetCode4(*b"USD\0"),
+        issuer: account_id(0xE5),
+    }
+}
+
+/// Path payment case: B (0xB2) sends 100 XLM, strict send, and C (0xC3)
+/// receives USD. The path fills 40 XLM against O's (0xF6) order book offer
+/// and 60 XLM against a liquidity pool.
+pub fn path_payment_through_pool() -> Vec<LedgerCloseMeta> {
+    let seq = 4000;
+    let (b, c, o) = (0xB2, 0xC3, 0xF6);
+    let usd = usd();
+    let tx_seq = 33;
+    let (from_offer, from_pool) = (39 * XLM, 57 * XLM + XLM / 2);
+    let received = from_offer + from_pool;
+    let op = Operation {
+        source_account: None,
+        body: OperationBody::PathPaymentStrictSend(PathPaymentStrictSendOp {
+            send_asset: Asset::Native,
+            send_amount: 100 * XLM,
+            destination: g(c),
+            dest_asset: Asset::CreditAlphanum4(usd.clone()),
+            dest_min: 90 * XLM,
+            path: Default::default(),
+        }),
+    };
+    let env = TransactionEnvelope::Tx(TransactionV1Envelope {
+        tx: transaction(g(b), tx_seq, vec![op]),
+        signatures: Default::default(),
+    });
+    let pool = PoolId(Hash([0x9F; 32]));
+    let atoms = vec![
+        ClaimAtom::OrderBook(ClaimOfferAtom {
+            seller_id: account_id(o),
+            offer_id: 77,
+            asset_sold: Asset::CreditAlphanum4(usd.clone()),
+            amount_sold: from_offer,
+            asset_bought: Asset::Native,
+            amount_bought: 40 * XLM,
+        }),
+        ClaimAtom::LiquidityPool(ClaimLiquidityAtom {
+            liquidity_pool_id: pool,
+            asset_sold: Asset::CreditAlphanum4(usd.clone()),
+            amount_sold: from_pool,
+            asset_bought: Asset::Native,
+            amount_bought: 60 * XLM,
+        }),
+    ];
+    let result = OperationResult::OpInner(OperationResultTr::PathPaymentStrictSend(
+        PathPaymentStrictSendResult::Success(PathPaymentStrictSendResultSuccess {
+            offers: atoms.try_into().expect("two fills"),
+            last: SimplePaymentResult {
+                destination: account_id(c),
+                asset: Asset::CreditAlphanum4(usd.clone()),
+                amount: received,
+            },
+        }),
+    ));
+    let fee_charged = BASE_FEE;
+    let start_b = 500 * XLM;
+    let b0 = start_b - fee_charged;
+    let mut op_changes = account_change(b, (b0, tx_seq), (b0 - 100 * XLM, tx_seq), seq).to_vec();
+    // The offer owner gets XLM and gives USD. Only the entries a reader
+    // needs are shown; the offer and pool entries are left out.
+    op_changes.extend(account_change(o, (10 * XLM, 8), (50 * XLM, 8), seq));
+    op_changes.extend(trustline_change(
+        o,
+        &usd,
+        1_000 * XLM,
+        1_000 * XLM - from_offer,
+        seq,
+    ));
+    op_changes.extend(trustline_change(c, &usd, 0, received, seq));
+    let meta = v3_meta(
+        changes(account_change(b, (b0, tx_seq - 1), (b0, tx_seq), seq).to_vec()),
+        vec![op_changes],
+    );
+    let fee = changes(account_change(b, (start_b, tx_seq - 1), (b0, tx_seq - 1), seq).to_vec());
+    let p = processed(&env, fee_charged, vec![result], fee, meta);
+    vec![ledger(seq, env, p)]
+}
+
 /// Every synthetic case this crate can build, by case id.
 pub fn builders() -> Vec<(&'static str, Builder)> {
     vec![
         ("fee-bump-payment", fee_bump_payment),
         ("muxed-account-payment", muxed_account_payment),
+        ("sponsored-claimable-balance", sponsored_claimable_balance),
+        ("path-payment-through-pool", path_payment_through_pool),
     ]
 }

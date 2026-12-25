@@ -2,8 +2,8 @@ id = "sponsored-claimable-balance"
 title = "Claimable balance created inside a sponsorship sandwich"
 caps = ["CAP-23", "CAP-33"]
 min_protocol = 14
-network = "testnet"
-status = "planned"
+network = "synthetic"
+status = "captured"
 tags = ["classic", "sponsorship", "claimable-balance"]
 description = """
 Begin/End sponsoring operations wrap a create-claimable-balance operation, so

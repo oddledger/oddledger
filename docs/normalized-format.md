@@ -2,11 +2,11 @@
 
 `oddledger decode <case>` prints, and every `expected.json` holds, the same
 JSON shape: the facts a correct indexer records about a ledger. The format
-has a version number in `format`; it changes only with a new number.
+has a version number in `format`; it changes only with a new number. Format 2 added the path payment, claimable balance and sponsorship fields.
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "ledgers": [
     {
       "sequence": 1000,
@@ -46,6 +46,23 @@ source, a sponsor, a path payment's counterparties).
 | `source`, `source_mux_id` | The operation's own source, or the transaction's. |
 | `destination`, `destination_mux_id` | For payments, path payments, create account and account merge. |
 | `result` | Operation type plus result code, such as `PaymentSuccess`, or an outer code such as `OpNoAccount`. `null` when the transaction failed before its operations ran. |
+| `amount_received` | Successful path payments only: what the destination actually received, from the result. |
+| `trades` | Successful path payments only: one entry per fill, below. |
+| `balance_id` | Successful create-claimable-balance only: the new balance's id, which appears only in the result. |
+| `claimants` | Create-claimable-balance only: each claimant's G... address, in envelope order. |
+| `sponsored` | Entries the operation created whose reserve another account pays, from the meta: `entry` (such as `ClaimableBalance`) and `sponsor`. |
+
+The last five fields are left out of the JSON when they don't apply.
+
+## Trade
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `order_book` or `liquidity_pool`. |
+| `seller`, `offer_id` | Offer owner and offer id, for an order book fill. |
+| `pool` | Pool id, for a liquidity pool fill. |
+| `asset_sold`, `amount_sold` | What the offer owner or pool gave, as `native` or `CODE:ISSUER`. |
+| `asset_bought`, `amount_bought` | What it took in return. |
 
 ## Event
 

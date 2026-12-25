@@ -12,16 +12,18 @@ use std::collections::{BTreeSet, HashMap};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use stellar_xdr::{
-    ContractEvent, ContractEventBody, FeeBumpTransactionInnerTx, GeneralizedTransactionSet,
+    AccountId, Asset, ClaimAtom, Claimant, ContractEvent, ContractEventBody,
+    CreateClaimableBalanceResult, FeeBumpTransactionInnerTx, GeneralizedTransactionSet,
     InnerTransactionResultResult, LedgerCloseMeta, LedgerEntry, LedgerEntryChange,
-    LedgerEntryChanges, LedgerEntryData, LedgerHeaderHistoryEntry, LedgerKey, Limits, MuxedAccount,
-    Operation, OperationBody, OperationResult, OperationResultTr, TransactionEnvelope,
+    LedgerEntryChanges, LedgerEntryData, LedgerEntryExt, LedgerHeaderHistoryEntry, LedgerKey,
+    Limits, MuxedAccount, Operation, OperationBody, OperationResult, OperationResultTr,
+    PathPaymentStrictReceiveResult, PathPaymentStrictSendResult, PublicKey, TransactionEnvelope,
     TransactionMeta, TransactionPhase, TransactionResultMeta, TransactionResultResult,
     TxSetComponent, WriteXdr,
 };
 
 /// The format version of the normalized output. Bump it when the shape changes.
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Normalized {
@@ -78,6 +80,52 @@ pub struct NormalizedOp {
     /// code such as `OpNoAccount`. None when the
     /// transaction failed before its operations ran.
     pub result: Option<String>,
+    /// For a successful path payment: what the destination actually received.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount_received: Option<i64>,
+    /// For a successful path payment: one trade per fill, in result order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trades: Vec<Trade>,
+    /// For a successful create-claimable-balance: the new balance id, which
+    /// only appears in the result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub balance_id: Option<String>,
+    /// For create-claimable-balance: every claimant, in envelope order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub claimants: Vec<String>,
+    /// Ledger entries this operation created whose reserve another account
+    /// pays, taken from the meta.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sponsored: Vec<Sponsored>,
+}
+
+/// One fill of a path payment: against an order book offer or a liquidity pool.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trade {
+    /// `order_book` or `liquidity_pool`.
+    pub kind: String,
+    /// Offer owner, for an order book fill.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seller: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer_id: Option<i64>,
+    /// Pool id, for a liquidity pool fill.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pool: Option<String>,
+    /// `native` or `CODE:ISSUER`. Sold and bought are from the seller's or
+    /// pool's side.
+    pub asset_sold: String,
+    pub amount_sold: i64,
+    pub asset_bought: String,
+    pub amount_bought: i64,
+}
+
+/// A ledger entry created with a sponsor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sponsored {
+    /// Entry type, such as `ClaimableBalance`.
+    pub entry: String,
+    pub sponsor: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -234,15 +282,11 @@ fn generalized_envelopes(set: &GeneralizedTransactionSet) -> Vec<&TransactionEnv
 fn account(m: &MuxedAccount) -> (String, Option<u64>) {
     match m {
         MuxedAccount::Ed25519(key) => (
-            stellar_xdr::AccountId(stellar_xdr::PublicKey::PublicKeyTypeEd25519(key.clone()))
-                .to_string(),
+            AccountId(PublicKey::PublicKeyTypeEd25519(key.clone())).to_string(),
             None,
         ),
         MuxedAccount::MuxedEd25519(med) => (
-            stellar_xdr::AccountId(stellar_xdr::PublicKey::PublicKeyTypeEd25519(
-                med.ed25519.clone(),
-            ))
-            .to_string(),
+            AccountId(PublicKey::PublicKeyTypeEd25519(med.ed25519.clone())).to_string(),
             Some(med.id),
         ),
     }
@@ -257,6 +301,134 @@ fn destination(body: &OperationBody) -> Option<(String, Option<u64>)> {
         OperationBody::CreateAccount(op) => Some((op.destination.to_string(), None)),
         _ => None,
     }
+}
+
+/// `native` or `CODE:ISSUER`.
+pub fn asset_string(a: &Asset) -> String {
+    match a {
+        Asset::Native => "native".to_string(),
+        Asset::CreditAlphanum4(x) => format!("{}:{}", x.asset_code, x.issuer),
+        Asset::CreditAlphanum12(x) => format!("{}:{}", x.asset_code, x.issuer),
+    }
+}
+
+fn trade(atom: &ClaimAtom) -> Trade {
+    match atom {
+        ClaimAtom::V0(a) => Trade {
+            kind: "order_book".into(),
+            seller: Some(
+                AccountId(PublicKey::PublicKeyTypeEd25519(a.seller_ed25519.clone())).to_string(),
+            ),
+            offer_id: Some(a.offer_id),
+            pool: None,
+            asset_sold: asset_string(&a.asset_sold),
+            amount_sold: a.amount_sold,
+            asset_bought: asset_string(&a.asset_bought),
+            amount_bought: a.amount_bought,
+        },
+        ClaimAtom::OrderBook(a) => Trade {
+            kind: "order_book".into(),
+            seller: Some(a.seller_id.to_string()),
+            offer_id: Some(a.offer_id),
+            pool: None,
+            asset_sold: asset_string(&a.asset_sold),
+            amount_sold: a.amount_sold,
+            asset_bought: asset_string(&a.asset_bought),
+            amount_bought: a.amount_bought,
+        },
+        ClaimAtom::LiquidityPool(a) => Trade {
+            kind: "liquidity_pool".into(),
+            seller: None,
+            offer_id: None,
+            pool: Some(a.liquidity_pool_id.to_string()),
+            asset_sold: asset_string(&a.asset_sold),
+            amount_sold: a.amount_sold,
+            asset_bought: asset_string(&a.asset_bought),
+            amount_bought: a.amount_bought,
+        },
+    }
+}
+
+/// Facts that only an operation's result holds.
+#[derive(Default)]
+struct ResultFacts {
+    amount_received: Option<i64>,
+    trades: Vec<Trade>,
+    balance_id: Option<String>,
+}
+
+fn result_facts(r: &OperationResult) -> ResultFacts {
+    let OperationResult::OpInner(tr) = r else {
+        return ResultFacts::default();
+    };
+    match tr {
+        OperationResultTr::PathPaymentStrictSend(PathPaymentStrictSendResult::Success(s)) => {
+            ResultFacts {
+                amount_received: Some(s.last.amount),
+                trades: s.offers.iter().map(trade).collect(),
+                ..Default::default()
+            }
+        }
+        OperationResultTr::PathPaymentStrictReceive(PathPaymentStrictReceiveResult::Success(s)) => {
+            ResultFacts {
+                amount_received: Some(s.last.amount),
+                trades: s.offers.iter().map(trade).collect(),
+                ..Default::default()
+            }
+        }
+        OperationResultTr::CreateClaimableBalance(CreateClaimableBalanceResult::Success(id)) => {
+            ResultFacts {
+                balance_id: Some(id.to_string()),
+                ..Default::default()
+            }
+        }
+        _ => ResultFacts::default(),
+    }
+}
+
+fn claimants(body: &OperationBody) -> Vec<String> {
+    match body {
+        OperationBody::CreateClaimableBalance(op) => op
+            .claimants
+            .iter()
+            .map(|c| {
+                let Claimant::ClaimantTypeV0(c) = c;
+                c.destination.to_string()
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Each operation's own ledger entry changes, by operation index.
+fn op_changes(meta: &TransactionMeta) -> Vec<&LedgerEntryChanges> {
+    match meta {
+        TransactionMeta::V0(ops) => ops.iter().map(|o| &o.changes).collect(),
+        TransactionMeta::V1(m) => m.operations.iter().map(|o| &o.changes).collect(),
+        TransactionMeta::V2(m) => m.operations.iter().map(|o| &o.changes).collect(),
+        TransactionMeta::V3(m) => m.operations.iter().map(|o| &o.changes).collect(),
+        TransactionMeta::V4(m) => m.operations.iter().map(|o| &o.changes).collect(),
+    }
+}
+
+fn sponsored(changes: Option<&&LedgerEntryChanges>) -> Vec<Sponsored> {
+    let Some(changes) = changes else {
+        return Vec::new();
+    };
+    changes
+        .0
+        .iter()
+        .filter_map(|c| match c {
+            LedgerEntryChange::Created(e) => match &e.ext {
+                LedgerEntryExt::V1(v1) => v1.sponsoring_id.0.as_ref().map(|s| Sponsored {
+                    entry: e.data.name().to_string(),
+                    sponsor: s.to_string(),
+                }),
+                LedgerEntryExt::V0 => None,
+            },
+            _ => None,
+        })
+        .collect()
 }
 
 macro_rules! tr_result_name {
@@ -365,6 +537,18 @@ fn normalize_tx(p: &Processed, env: &TransactionEnvelope) -> Result<NormalizedTx
             }
             other => (other.name().to_string(), None, None),
         };
+    let raw_results: Option<&[OperationResult]> = match &p.result.result {
+        TransactionResultResult::TxSuccess(r) | TransactionResultResult::TxFailed(r) => {
+            Some(r.as_slice())
+        }
+        TransactionResultResult::TxFeeBumpInnerSuccess(pair)
+        | TransactionResultResult::TxFeeBumpInnerFailed(pair) => match &pair.result.result {
+            InnerTransactionResultResult::TxSuccess(r)
+            | InnerTransactionResultResult::TxFailed(r) => Some(r.as_slice()),
+            _ => None,
+        },
+        _ => None,
+    };
     let successful = matches!(
         p.result.result,
         TransactionResultResult::TxSuccess(_) | TransactionResultResult::TxFeeBumpInnerSuccess(_)
@@ -373,10 +557,16 @@ fn normalize_tx(p: &Processed, env: &TransactionEnvelope) -> Result<NormalizedTx
     let (source, source_mux_id) = account(&tx_source);
     let (fee_source, fee_source_mux_id) = account(&fee_source);
 
+    let per_op_changes = op_changes(p.apply);
     let operations = ops
         .iter()
         .enumerate()
         .map(|(i, op)| {
+            let facts = raw_results
+                .as_ref()
+                .and_then(|r| r.get(i))
+                .map(result_facts)
+                .unwrap_or_default();
             let (src, mux) = op
                 .source_account
                 .as_ref()
@@ -393,6 +583,11 @@ fn normalize_tx(p: &Processed, env: &TransactionEnvelope) -> Result<NormalizedTx
                 destination,
                 destination_mux_id,
                 result: op_results.as_ref().and_then(|r| r.get(i).cloned()),
+                amount_received: facts.amount_received,
+                trades: facts.trades,
+                balance_id: facts.balance_id,
+                claimants: claimants(&op.body),
+                sponsored: sponsored(per_op_changes.get(i)),
             }
         })
         .collect();

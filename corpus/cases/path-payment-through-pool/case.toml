@@ -2,8 +2,8 @@ id = "path-payment-through-pool"
 title = "Strict-send path payment that crosses an order book offer and a liquidity pool"
 caps = ["CAP-38"]
 min_protocol = 18
-network = "quickstart"
-status = "planned"
+network = "synthetic"
+status = "captured"
 tags = ["classic", "amm", "multi-result"]
 description = """
 One path payment can fill against several offers and liquidity pools, and the
