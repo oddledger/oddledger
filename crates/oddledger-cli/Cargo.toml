@@ -6,12 +6,20 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
+default-run = "oddledger"
 
 [[bin]]
 name = "oddledger"
 path = "src/main.rs"
 
+[[bin]]
+name = "oddledger-naive-adapter"
+path = "src/bin/naive_adapter.rs"
+doc = false
+
 [dependencies]
 oddledger-corpus = { path = "../oddledger-corpus" }
-clap = { workspace = true }
+clap = { workspace = true, features = ["env"] }
+serde = { workspace = true }
 serde_json = { workspace = true }
+stellar-xdr = { workspace = true }

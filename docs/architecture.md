@@ -1,6 +1,6 @@
 # Architecture
 
-Oddledger has four parts. The corpus, its tooling and the generator are built so far.
+Oddledger has four parts. The corpus, its tooling, the generator and the replay harness are built so far.
 
 ```
           corpus/cases/*            (case.toml + ledger.xdr + expected.json)

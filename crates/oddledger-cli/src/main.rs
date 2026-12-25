@@ -2,7 +2,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use oddledger_corpus::{Corpus, Severity};
+use std::io::Read;
+use std::path::Path;
+
+use oddledger_corpus::normalize::normalize;
+use oddledger_corpus::replay::{diff, run_adapter};
+use oddledger_corpus::{CaseStatus, Corpus, Severity, DECODE_LIMITS};
+use stellar_xdr::{LedgerCloseMeta, ReadXdr};
 
 /// Work with the Oddledger corpus of rare Stellar ledger cases.
 #[derive(Parser)]
@@ -34,13 +40,41 @@ enum Command {
     Coverage,
     /// Print the normalized JSON for a captured case: what a correct indexer records.
     Decode {
-        /// The case id, such as fee-bump-payment.
-        case: String,
+        /// The case id, such as fee-bump-payment. Leave out with --stdin.
+        #[arg(required_unless_present = "stdin")]
+        case: Option<String>,
+        /// Read base64 LedgerCloseMeta lines from stdin instead of a case.
+        /// This makes `oddledger decode --stdin` a reference adapter for replay.
+        #[arg(long, conflicts_with = "case")]
+        stdin: bool,
+        /// Network passphrase for --stdin. Defaults to $ODDLEDGER_NETWORK_PASSPHRASE.
+        #[arg(long, env = "ODDLEDGER_NETWORK_PASSPHRASE")]
+        passphrase: Option<String>,
+    },
+    /// Run an indexer's adapter on each captured case and compare its output
+    /// with expected.json. Exits 0 when everything matches, 1 on any
+    /// difference, 2 when the adapter fails.
+    Replay {
+        /// Shell command that starts the adapter. See docs/adapters.md.
+        #[arg(long)]
+        adapter: String,
+        /// Only replay this case.
+        #[arg(long = "case")]
+        case_id: Option<String>,
     },
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    // `decode --stdin` needs no corpus, so it works from any directory.
+    if let Command::Decode {
+        stdin: true,
+        passphrase,
+        ..
+    } = &cli.command
+    {
+        return decode_stdin(passphrase.as_deref());
+    }
     let corpus = match Corpus::load(&cli.cases) {
         Ok(c) => c,
         Err(e) => {
@@ -106,31 +140,133 @@ fn main() -> ExitCode {
             print!("{}", corpus.coverage().to_markdown());
             ExitCode::SUCCESS
         }
-        Command::Decode { case } => {
-            let Some(c) = corpus.case(&case) else {
-                eprintln!("error: no case called {case:?} in {}", cli.cases.display());
-                return ExitCode::from(2);
-            };
-            if !c.ledger_path().is_file() {
-                eprintln!(
-                    "error: {case} has no ledger.xdr yet (status {})",
-                    c.manifest.status.as_str()
-                );
-                return ExitCode::from(2);
+        Command::Decode { case, .. } => decode(&corpus, &cli.cases, case),
+        Command::Replay { adapter, case_id } => replay(&corpus, &adapter, case_id.as_deref()),
+    }
+}
+
+fn print_json(v: &impl serde::Serialize) {
+    println!("{}", serde_json::to_string_pretty(v).expect("serializable"));
+}
+
+fn decode(corpus: &Corpus, cases: &Path, case: Option<String>) -> ExitCode {
+    let case = case.expect("clap requires a case without --stdin");
+    let Some(c) = corpus.case(&case) else {
+        eprintln!("error: no case called {case:?} in {}", cases.display());
+        return ExitCode::from(2);
+    };
+    if !c.ledger_path().is_file() {
+        eprintln!(
+            "error: {case} has no ledger.xdr yet (status {})",
+            c.manifest.status.as_str()
+        );
+        return ExitCode::from(2);
+    }
+    match c.normalized() {
+        Ok(n) => {
+            print_json(&n);
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn decode_stdin(passphrase: Option<&str>) -> ExitCode {
+    let Some(passphrase) = passphrase else {
+        eprintln!("error: --stdin needs --passphrase or $ODDLEDGER_NETWORK_PASSPHRASE");
+        return ExitCode::from(2);
+    };
+    let mut text = String::new();
+    if let Err(e) = std::io::stdin().read_to_string(&mut text) {
+        eprintln!("error: cannot read stdin: {e}");
+        return ExitCode::from(2);
+    }
+    let ledgers: Result<Vec<_>, _> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|l| LedgerCloseMeta::from_xdr_base64(l, DECODE_LIMITS))
+        .collect();
+    let ledgers = match ledgers {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("error: stdin holds a line that is not a LedgerCloseMeta: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match normalize(&ledgers, passphrase) {
+        Ok(n) => {
+            print_json(&n);
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn replay(corpus: &Corpus, adapter: &str, only: Option<&str>) -> ExitCode {
+    let cases: Vec<_> = corpus
+        .cases
+        .iter()
+        .filter(|c| only.is_none_or(|id| c.manifest.id == id))
+        .collect();
+    if let Some(id) = only {
+        if cases.is_empty() {
+            eprintln!("error: no case called {id:?}");
+            return ExitCode::from(2);
+        }
+    }
+    let (mut matched, mut differed, mut failed, mut skipped) = (0, 0, 0, 0);
+    for case in cases {
+        let id = &case.manifest.id;
+        if case.manifest.status < CaseStatus::Captured || !case.expected_path().is_file() {
+            skipped += 1;
+            continue;
+        }
+        let expected: serde_json::Value = match std::fs::read_to_string(case.expected_path())
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+        {
+            Ok(v) => v,
+            Err(e) => {
+                println!("FAIL  {id}: cannot read expected.json: {e}");
+                failed += 1;
+                continue;
             }
-            match c.normalized() {
-                Ok(n) => {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(&n).expect("serializable")
-                    );
-                    ExitCode::SUCCESS
-                }
-                Err(e) => {
-                    eprintln!("error: {e}");
-                    ExitCode::FAILURE
+        };
+        match run_adapter(adapter, case) {
+            Err(e) => {
+                println!("FAIL  {id}: {e}");
+                failed += 1;
+            }
+            Ok(actual) => {
+                let d = diff(&expected, &actual);
+                if d.is_empty() {
+                    println!("ok    {id}");
+                    matched += 1;
+                } else {
+                    println!("DIFF  {id}: {} difference(s)", d.len());
+                    for one in &d {
+                        println!("      {one}");
+                    }
+                    differed += 1;
                 }
             }
         }
+    }
+    println!(
+        "{matched} matched, {differed} differed, {failed} adapter failures, {skipped} without ledger data"
+    );
+    if failed > 0 {
+        ExitCode::from(2)
+    } else if differed > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }

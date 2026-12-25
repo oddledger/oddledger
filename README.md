@@ -13,9 +13,9 @@ Oddledger collects those cases in one place, tags each one with the CAP that
 introduced it, and states what a correct indexer has to record. Run your
 indexer against the corpus and you find the gaps before mainnet does.
 
-> **Status: early.** The case format, validator, coverage report, decoder and
-> case generator work. Two of the seven cases have ledger data so far. The
-> replay harness, SDK runners and the linter are next. See the
+> **Status: early.** The case format, validator, coverage report, decoder,
+> case generator and replay harness work. Two of the seven cases have ledger
+> data so far. SDK runners and the linter are next. See the
 > [roadmap](docs/roadmap.md).
 
 ## What's in it
@@ -24,9 +24,9 @@ indexer against the corpus and you find the gaps before mainnet does.
 | --- | --- | --- |
 | [Corpus](corpus/cases) | Rare ledger cases, each with a manifest of what to check | 2 captured, 5 planned |
 | [`oddledger-corpus`](crates/oddledger-corpus) | Loads and validates cases, reports coverage per CAP | Working |
-| [`oddledger` CLI](crates/oddledger-cli) | `list`, `validate`, `coverage`, `decode` | Working |
+| [`oddledger` CLI](crates/oddledger-cli) | `list`, `validate`, `coverage`, `decode`, `replay` | Working |
 | [`oddledger-gen`](crates/oddledger-gen) | Builds synthetic ledgers for cases no network produces on demand | Working |
-| Replay harness | Runs an indexer against a case through an adapter and diffs the result | Planned |
+| Replay harness | `oddledger replay` runs an indexer against every case through an [adapter](docs/adapters.md) and lists the differences | Working |
 | SDK conformance runners | Decode each case with the Go, JS and Rust SDKs and compare | Planned |
 | Linter | Flags common ingestion mistakes in indexer code | Planned |
 | Hardening guide | Short pages on each pattern for indexer authors | Planned |
@@ -44,6 +44,7 @@ cargo run -p oddledger -- list
 cargo run -p oddledger -- validate
 cargo run -p oddledger -- coverage
 cargo run -p oddledger -- decode fee-bump-payment
+cargo run -p oddledger -- replay --adapter "cargo run -q -p oddledger -- decode --stdin"
 ```
 
 `decode` prints what a correct indexer records for a case, in the shape

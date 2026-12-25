@@ -13,6 +13,7 @@
 mod case;
 mod coverage;
 pub mod normalize;
+pub mod replay;
 mod validate;
 
 pub use case::{Case, CaseManifest, CaseStatus, Network, SYNTHETIC_PASSPHRASE};
