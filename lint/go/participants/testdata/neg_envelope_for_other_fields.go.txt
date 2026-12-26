@@ -1,0 +1,11 @@
+// want: 0
+package indexer
+
+// Reading the envelope is fine for fields that live there.
+func toRow(tx LedgerTransaction) Row {
+	return Row{
+		Memo:         tx.Envelope.Memo(),
+		Source:       tx.Envelope.SourceAccount().ToAccountId().Address(),
+		Participants: fromMeta(tx.UnsafeMeta),
+	}
+}

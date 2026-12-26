@@ -1,0 +1,11 @@
+// want: 2
+package indexer
+
+func participantsOf(tx LedgerTransaction) []string {
+	var participants []string
+	participants = append(participants, tx.Envelope.SourceAccount().ToAccountId().Address())
+	for _, op := range tx.Envelope.Operations() {
+		participants = append(participants, destination(op))
+	}
+	return participants
+}

@@ -15,8 +15,8 @@ indexer against the corpus and you find the gaps before mainnet does.
 
 > **Status: early.** The case format, validator, coverage report, decoder,
 > case generator and replay harness work. Four of the seven cases have ledger
-> data so far. SDK runners and the linter are next. See the
-> [roadmap](docs/roadmap.md).
+> data so far. A JavaScript SDK runner and a first Go lint rule are in.
+> See the [roadmap](docs/roadmap.md).
 
 ## What's in it
 
@@ -27,8 +27,8 @@ indexer against the corpus and you find the gaps before mainnet does.
 | [`oddledger` CLI](crates/oddledger-cli) | `list`, `validate`, `coverage`, `decode`, `replay` | Working |
 | [`oddledger-gen`](crates/oddledger-gen) | Builds synthetic ledgers for cases no network produces on demand | Working |
 | Replay harness | `oddledger replay` runs an indexer against every case through an [adapter](docs/adapters.md) and lists the differences | Working |
-| SDK conformance runners | Decode each case with the Go, JS and Rust SDKs and compare | Planned |
-| Linter | Flags common ingestion mistakes in indexer code | Planned |
+| [SDK conformance runners](runners) | Decode each case with another SDK and compare; [JavaScript](runners/js) so far | Working |
+| [Linter](lint/go) | Flags ingestion mistakes in Go indexer code; first rule: participants from the envelope | Working |
 | Hardening guide | Short pages on each pattern for indexer authors | Planned |
 
 How the parts fit together is in [docs/architecture.md](docs/architecture.md).

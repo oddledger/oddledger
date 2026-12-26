@@ -1,0 +1,11 @@
+// want: 0
+package indexer
+
+func participantsOf(tx LedgerTransaction) []string {
+	var participants []string
+	changes, _ := tx.GetChanges()
+	for _, c := range changes {
+		participants = append(participants, accountOf(c))
+	}
+	return participants
+}

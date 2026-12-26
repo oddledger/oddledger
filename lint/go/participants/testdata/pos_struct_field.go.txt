@@ -1,0 +1,9 @@
+// want: 1
+package indexer
+
+func toRow(tx LedgerTransaction) Row {
+	return Row{
+		Hash:         tx.Hash,
+		Participants: accountsIn(tx.Envelope),
+	}
+}

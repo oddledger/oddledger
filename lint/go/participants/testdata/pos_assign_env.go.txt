@@ -1,0 +1,8 @@
+// want: 1
+package indexer
+
+func record(env TransactionEnvelope) Row {
+	var row Row
+	row.Participants = accountsIn(env)
+	return row
+}

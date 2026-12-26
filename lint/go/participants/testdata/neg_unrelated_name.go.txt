@@ -1,0 +1,8 @@
+// want: 0
+package indexer
+
+func signers(env TransactionEnvelope) []string {
+	var keys []string
+	keys = append(keys, signerKeys(env)...)
+	return keys
+}

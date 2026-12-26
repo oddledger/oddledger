@@ -33,3 +33,17 @@ jobs:
         working-directory: runners/js
       - name: Compare the JavaScript SDK with the Rust decoder
         run: cargo run -q -p oddledger -- replay --partial --adapter "node runners/js/adapter.js"
+
+  go-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lint/go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
