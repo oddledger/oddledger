@@ -1,0 +1,13 @@
+[book]
+title = "Oddledger"
+description = "A shared test kit of rare but valid Stellar ledgers, for anyone who reads the ledger."
+authors = ["Oddledger contributors"]
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "book"
+
+[output.html]
+git-repository-url = "https://github.com/oddledger/oddledger"
+edit-url-template = "https://github.com/oddledger/oddledger/edit/main/{path}"
