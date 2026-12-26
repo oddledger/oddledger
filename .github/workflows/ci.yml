@@ -19,3 +19,17 @@ jobs:
       - run: cargo test --all
       - name: Validate the corpus
         run: cargo run -q -p oddledger -- validate --strict
+
+  js-runner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: runners/js
+      - name: Compare the JavaScript SDK with the Rust decoder
+        run: cargo run -q -p oddledger -- replay --partial --adapter "node runners/js/adapter.js"

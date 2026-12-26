@@ -1,0 +1,13 @@
+{
+  "name": "oddledger-runner-js",
+  "private": true,
+  "description": "Decode Oddledger cases with the Stellar JavaScript SDK and print the normalized view, as a replay adapter.",
+  "license": "Apache-2.0",
+  "main": "adapter.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@stellar/stellar-base": "^15.0.0"
+  }
+}
