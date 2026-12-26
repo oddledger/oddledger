@@ -102,25 +102,43 @@ pub fn run_adapter(command: &str, case: &Case) -> Result<Value, AdapterError> {
 /// Every difference between two JSON values, in document order.
 pub fn diff(expected: &Value, actual: &Value) -> Vec<Difference> {
     let mut out = Vec::new();
-    walk("", Some(expected), Some(actual), &mut out);
+    walk("", Some(expected), Some(actual), false, &mut out);
     out
 }
 
-fn walk(path: &str, expected: Option<&Value>, actual: Option<&Value>, out: &mut Vec<Difference>) {
+/// Like [`diff`], but a field the adapter leaves out of an object is not a
+/// difference. For adapters that only produce some fields, such as an SDK
+/// runner or an indexer that stores a subset. Array lengths still count.
+pub fn diff_partial(expected: &Value, actual: &Value) -> Vec<Difference> {
+    let mut out = Vec::new();
+    walk("", Some(expected), Some(actual), true, &mut out);
+    out
+}
+
+fn walk(
+    path: &str,
+    expected: Option<&Value>,
+    actual: Option<&Value>,
+    partial: bool,
+    out: &mut Vec<Difference>,
+) {
     match (expected, actual) {
         (Some(Value::Object(e)), Some(Value::Object(a))) => {
             for (k, ev) in e {
-                walk(&join(path, k), Some(ev), a.get(k), out);
+                if partial && !a.contains_key(k) {
+                    continue;
+                }
+                walk(&join(path, k), Some(ev), a.get(k), partial, out);
             }
             for (k, av) in a {
                 if !e.contains_key(k) {
-                    walk(&join(path, k), None, Some(av), out);
+                    walk(&join(path, k), None, Some(av), partial, out);
                 }
             }
         }
         (Some(Value::Array(e)), Some(Value::Array(a))) => {
             for i in 0..e.len().max(a.len()) {
-                walk(&format!("{path}[{i}]"), e.get(i), a.get(i), out);
+                walk(&format!("{path}[{i}]"), e.get(i), a.get(i), partial, out);
             }
         }
         (e, a) if e == a => {}
@@ -165,6 +183,20 @@ mod tests {
         assert_eq!(d[0].actual, None);
         assert_eq!(d[1].path, "ledgers[0].transactions[0].extra");
         assert_eq!(d[1].expected, None);
+    }
+
+    #[test]
+    fn partial_ignores_fields_the_adapter_left_out() {
+        let expected = json!({"txs": [{"hash": "aa", "events": [], "fee": 1}]});
+        let actual = json!({"txs": [{"hash": "aa", "fee": 2}]});
+        let d = diff_partial(&expected, &actual);
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].path, "txs[0].fee");
+        // Array lengths still count in partial mode.
+        assert_eq!(
+            diff_partial(&json!({"txs": [1, 2]}), &json!({"txs": [1]})).len(),
+            1
+        );
     }
 
     #[test]

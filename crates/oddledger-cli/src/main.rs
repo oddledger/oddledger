@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::Path;
 
 use oddledger_corpus::normalize::normalize;
-use oddledger_corpus::replay::{diff, run_adapter};
+use oddledger_corpus::replay::{diff, diff_partial, run_adapter};
 use oddledger_corpus::{CaseStatus, Corpus, Severity, DECODE_LIMITS};
 use stellar_xdr::{LedgerCloseMeta, ReadXdr};
 
@@ -61,6 +61,10 @@ enum Command {
         /// Only replay this case.
         #[arg(long = "case")]
         case_id: Option<String>,
+        /// Only compare the fields the adapter produces; fields it leaves
+        /// out are not differences. For SDK runners and partial indexers.
+        #[arg(long)]
+        partial: bool,
     },
 }
 
@@ -141,7 +145,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Decode { case, .. } => decode(&corpus, &cli.cases, case),
-        Command::Replay { adapter, case_id } => replay(&corpus, &adapter, case_id.as_deref()),
+        Command::Replay {
+            adapter,
+            case_id,
+            partial,
+        } => replay(&corpus, &adapter, case_id.as_deref(), partial),
     }
 }
 
@@ -209,7 +217,7 @@ fn decode_stdin(passphrase: Option<&str>) -> ExitCode {
     }
 }
 
-fn replay(corpus: &Corpus, adapter: &str, only: Option<&str>) -> ExitCode {
+fn replay(corpus: &Corpus, adapter: &str, only: Option<&str>, partial: bool) -> ExitCode {
     let cases: Vec<_> = corpus
         .cases
         .iter()
@@ -245,7 +253,11 @@ fn replay(corpus: &Corpus, adapter: &str, only: Option<&str>) -> ExitCode {
                 failed += 1;
             }
             Ok(actual) => {
-                let d = diff(&expected, &actual);
+                let d = if partial {
+                    diff_partial(&expected, &actual)
+                } else {
+                    diff(&expected, &actual)
+                };
                 if d.is_empty() {
                     println!("ok    {id}");
                     matched += 1;

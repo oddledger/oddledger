@@ -40,6 +40,17 @@ ok    muxed-account-payment
 The exit code is 0 when every case matches, 1 when any case differs, and 2
 when the adapter fails or a case can't be read.
 
+### Partial adapters
+
+An adapter that only produces some fields, such as an SDK runner or an
+indexer that stores a subset, can run with `--partial`. Fields it leaves out
+of an object are then not differences; fields it does produce must still
+match, and array lengths still count.
+
+```sh
+cargo run -p oddledger -- replay --partial --adapter "node runners/js/adapter.js"
+```
+
 ## Two adapters that ship with Oddledger
 
 - **Reference:** `oddledger decode --stdin` decodes the ledgers with

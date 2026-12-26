@@ -74,3 +74,21 @@ fn unknown_case_exits_2() {
     let (code, _) = replay("true", &["--case", "no-such-case"]);
     assert_eq!(code, 2);
 }
+
+#[test]
+fn partial_mode_accepts_an_adapter_that_fills_only_some_fields() {
+    // Keep only each transaction's hash: correct, but most fields are missing.
+    let adapter = format!(
+        "{} decode --stdin | python3 -c \"import json,sys; d=json.load(sys.stdin); \
+         d['ledgers']=[dict(l, transactions=[{{'hash': t['hash']}} for t in l['transactions']]) for l in d['ledgers']]; \
+         print(json.dumps(d))\"",
+        env!("CARGO_BIN_EXE_oddledger")
+    );
+    let (full, _) = replay(&adapter, &["--case", "fee-bump-payment"]);
+    assert_eq!(
+        full, 1,
+        "without --partial the missing fields are differences"
+    );
+    let (partial, out) = replay(&adapter, &["--case", "fee-bump-payment", "--partial"]);
+    assert_eq!(partial, 0, "{out}");
+}
