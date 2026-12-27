@@ -15,5 +15,6 @@
 
 # Project
 
+- [Demo](demo.md)
 - [Architecture](architecture.md)
 - [Roadmap](roadmap.md)
