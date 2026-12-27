@@ -35,6 +35,17 @@ A case moves to `verified` only after a second contributor reviews
 
 ## Pull requests
 
+The `main` branch is protected. Every change reaches it through a pull
+request that:
+
+- passes all four CI checks (`rust`, `js-runner`, `go-lint`, `docs`);
+- is up to date with `main`;
+- has an approving review from the maintainer, who owns every file
+  (see `.github/CODEOWNERS`), given after your last push;
+- has every review conversation resolved.
+
+Force pushes to `main` and deleting it are blocked.
+
 - Keep each pull request to one issue.
 - Explain in the description what changed and how you checked it.
 - New code comes with tests.
