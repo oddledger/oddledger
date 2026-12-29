@@ -30,7 +30,7 @@ indexer against the corpus and you find the gaps before mainnet does.
 | [SDK conformance runners](runners) | Decode each case with another SDK and compare; [JavaScript](runners/js) so far | Working |
 | [Linter](lint/go) | Flags ingestion mistakes in Go indexer code; first rule: participants from the envelope | Working |
 | [Hardening guide](docs/guide) | Short pages on each pattern for indexer authors: muxed accounts and participants so far | Started |
-| Docs site | The `docs` folder as an [mdBook](https://rust-lang.github.io/mdBook/), built in CI (`mdbook build`) | Working |
+| Docs site | The `docs` folder as an [mdBook](https://rust-lang.github.io/mdBook/), published at [oddledger.github.io/oddledger](https://oddledger.github.io/oddledger/) | Working |
 
 How the parts fit together is in [docs/architecture.md](docs/architecture.md).
 
