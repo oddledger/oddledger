@@ -4,6 +4,20 @@ All notable changes to Oddledger are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `oddledger replay` could hang forever when an adapter printed a lot of
+  output before reading all of its input. Ledgers are now written to the
+  adapter on their own thread.
+
+### Added
+
+- `oddledger replay --timeout <seconds>` (default 120): an adapter still
+  running after that is stopped, with every process it started, and
+  reported as an adapter failure.
+
 ## [0.1.0] - 2026-12-28
 
 First release.

@@ -4,9 +4,10 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use std::io::Read;
 use std::path::Path;
+use std::time::Duration;
 
 use oddledger_corpus::normalize::normalize;
-use oddledger_corpus::replay::{diff, diff_partial, run_adapter};
+use oddledger_corpus::replay::{diff, diff_partial, run_adapter_with_timeout};
 use oddledger_corpus::{CaseStatus, Corpus, Severity, DECODE_LIMITS};
 use stellar_xdr::{LedgerCloseMeta, ReadXdr};
 
@@ -65,6 +66,9 @@ enum Command {
         /// out are not differences. For SDK runners and partial indexers.
         #[arg(long)]
         partial: bool,
+        /// Seconds to wait for the adapter on each case before stopping it.
+        #[arg(long, default_value_t = 120)]
+        timeout: u64,
     },
 }
 
@@ -149,7 +153,14 @@ fn main() -> ExitCode {
             adapter,
             case_id,
             partial,
-        } => replay(&corpus, &adapter, case_id.as_deref(), partial),
+            timeout,
+        } => replay(
+            &corpus,
+            &adapter,
+            case_id.as_deref(),
+            partial,
+            Duration::from_secs(timeout),
+        ),
     }
 }
 
@@ -217,7 +228,13 @@ fn decode_stdin(passphrase: Option<&str>) -> ExitCode {
     }
 }
 
-fn replay(corpus: &Corpus, adapter: &str, only: Option<&str>, partial: bool) -> ExitCode {
+fn replay(
+    corpus: &Corpus,
+    adapter: &str,
+    only: Option<&str>,
+    partial: bool,
+    timeout: Duration,
+) -> ExitCode {
     let cases: Vec<_> = corpus
         .cases
         .iter()
@@ -247,7 +264,7 @@ fn replay(corpus: &Corpus, adapter: &str, only: Option<&str>, partial: bool) -> 
                 continue;
             }
         };
-        match run_adapter(adapter, case) {
+        match run_adapter_with_timeout(adapter, case, timeout) {
             Err(e) => {
                 println!("FAIL  {id}: {e}");
                 failed += 1;
