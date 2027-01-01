@@ -16,7 +16,10 @@ in any language.
    document to stdout, in the shape described in
    [normalized-format.md](normalized-format.md).
 
-A non-zero exit, or output that isn't JSON, counts as an adapter failure.
+A non-zero exit, output that isn't JSON, or running past the timeout counts
+as an adapter failure. The timeout is 120 seconds per case by default; change
+it with `--timeout <seconds>`. On timeout the adapter and every process it
+started are stopped.
 
 ## Running it
 

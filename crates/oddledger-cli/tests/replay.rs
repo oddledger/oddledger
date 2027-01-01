@@ -92,3 +92,13 @@ fn partial_mode_accepts_an_adapter_that_fills_only_some_fields() {
     let (partial, out) = replay(&adapter, &["--case", "fee-bump-payment", "--partial"]);
     assert_eq!(partial, 0, "{out}");
 }
+
+#[test]
+fn stuck_adapter_times_out_and_exits_2() {
+    let (code, out) = replay(
+        "cat > /dev/null; sleep 30",
+        &["--case", "fee-bump-payment", "--timeout", "1"],
+    );
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("still running after 1 seconds"), "{out}");
+}
