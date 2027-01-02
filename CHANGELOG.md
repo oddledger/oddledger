@@ -11,6 +11,9 @@ All notable changes to Oddledger are recorded here. The format follows
 - `oddledger replay` could hang forever when an adapter printed a lot of
   output before reading all of its input. Ledgers are now written to the
   adapter on their own thread.
+- `oddledger replay` exited 0 when it compared no cases at all, such as
+  `--case` naming a planned case or an empty cases directory, so a CI job
+  could pass without checking anything. It now exits 2 with an error.
 
 ### Added
 
