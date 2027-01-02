@@ -291,6 +291,11 @@ fn replay(
     println!(
         "{matched} matched, {differed} differed, {failed} adapter failures, {skipped} without ledger data"
     );
+    if matched + differed + failed == 0 {
+        // Passing here would let a CI job go green without checking anything.
+        eprintln!("error: no case had ledger data to replay, so nothing was compared");
+        return ExitCode::from(2);
+    }
     if failed > 0 {
         ExitCode::from(2)
     } else if differed > 0 {

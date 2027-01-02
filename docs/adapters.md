@@ -41,7 +41,8 @@ ok    muxed-account-payment
 ```
 
 The exit code is 0 when every case matches, 1 when any case differs, and 2
-when the adapter fails or a case can't be read.
+when the adapter fails, a case can't be read, or no case had ledger data to
+compare (for example `--case` naming a planned case).
 
 ### Partial adapters
 

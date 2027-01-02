@@ -102,3 +102,33 @@ fn stuck_adapter_times_out_and_exits_2() {
     assert_eq!(code, 2, "{out}");
     assert!(out.contains("still running after 1 seconds"), "{out}");
 }
+
+fn replay_stderr(cases: &std::path::Path, extra: &[&str]) -> (i32, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_oddledger"))
+        .arg("--cases")
+        .arg(cases)
+        .args(["replay", "--adapter", "false"])
+        .args(extra)
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+#[test]
+fn replaying_only_a_planned_case_compares_nothing_and_exits_2() {
+    let (code, err) = replay_stderr(&cases_dir(), &["--case", "archived-entry-restored"]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("nothing was compared"), "{err}");
+}
+
+#[test]
+fn replaying_an_empty_cases_directory_exits_2() {
+    let empty = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("empty-cases");
+    std::fs::create_dir_all(&empty).unwrap();
+    let (code, err) = replay_stderr(&empty, &[]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("nothing was compared"), "{err}");
+}
